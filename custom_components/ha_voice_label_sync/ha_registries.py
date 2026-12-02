@@ -91,6 +91,80 @@ def _effective_name(
     return _display_name(entry, device_entries)
 
 
+def _lookup_device(devices: Any, device_id: str) -> Any:
+    """Fetch one device by ID, child devices included, or None."""
+    async_get = getattr(devices, "async_get", None)
+    return async_get(device_id) if callable(async_get) else None
+
+
+def _device_items(devices: Any, collection: Any) -> list[Any]:
+    """Resolve a device collection (mapping, IDs or entries) to entries."""
+    if collection is None:
+        return []
+    if hasattr(collection, "values") and not isinstance(collection, str):
+        items = list(collection.values())
+    else:
+        items = list(collection)
+    return [
+        _lookup_device(devices, item) if isinstance(item, str) else item
+        for item in items
+    ]
+
+
+def _collect_devices(devices: Any, entity_entries: Any) -> dict[str, Any]:
+    """Collect regular and child devices (HA 2026.11+) by ID.
+
+    Since HA 2026.11, multi-output modules (for example a Z-Wave Fibaro
+    FGS-221) expose one child device per output. These are stored in
+    ``child_devices``, not ``devices``; without them their entities lost
+    their area.
+    """
+    device_entries: dict[str, Any] = {}
+    for collection in (
+        getattr(devices, "devices", None),
+        getattr(devices, "child_devices", None),
+    ):
+        for entry in _device_items(devices, collection):
+            if entry is not None:
+                device_entries.setdefault(entry.id, entry)
+
+    # Fallback: any device referenced by an entity but missing above.
+    for entity in entity_entries:
+        device_id = getattr(entity, "device_id", None)
+        if device_id and device_id not in device_entries:
+            entry = _lookup_device(devices, device_id)
+            if entry is not None:
+                device_entries[entry.id] = entry
+
+    # Parents of child devices are needed to inherit their area.
+    pending = list(device_entries.values())
+    while pending:
+        parent_id = getattr(pending.pop(), "parent_device_id", None)
+        if parent_id and parent_id not in device_entries:
+            parent = _lookup_device(devices, parent_id)
+            if parent is not None:
+                device_entries[parent.id] = parent
+                pending.append(parent)
+
+    return device_entries
+
+
+def _device_area(entry: Any, device_entries: dict[str, Any]) -> str | None:
+    """Return the device area, inherited from its parent for child devices.
+
+    Only ``parent_device_id`` is followed: ``via_device_id`` designates a
+    gateway (Z-Wave stick, hub), whose area must not leak to its devices.
+    """
+    seen: set[str] = set()
+    while entry is not None and entry.id not in seen:
+        if area_id := getattr(entry, "area_id", None):
+            return area_id
+        seen.add(entry.id)
+        parent_id = getattr(entry, "parent_device_id", None)
+        entry = device_entries.get(parent_id) if parent_id else None
+    return None
+
+
 def get_live_registries(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
     """Snapshot the four native HA registries for the HVLS engine.
 
@@ -101,14 +175,7 @@ def get_live_registries(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
     areas = ar.async_get(hass)
     labels = lr.async_get(hass)
 
-    device_entries = {
-        entry.id: entry
-        for entry in (
-            devices.async_get(item) if isinstance(item, str) else item
-            for item in devices.devices
-        )
-        if entry is not None
-    }
+    device_entries = _collect_devices(devices, entities.entities.values())
 
     return {
         "entity_registry": {
@@ -136,7 +203,7 @@ def get_live_registries(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
                 "devices": [
                     {
                         "id": entry.id,
-                        "area_id": entry.area_id,
+                        "area_id": _device_area(entry, device_entries),
                     }
                     for entry in device_entries.values()
                 ]
