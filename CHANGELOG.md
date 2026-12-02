@@ -9,6 +9,12 @@ The format is inspired by Keep a Changelog.
 ### Improvements
 - The refresh button no longer does nothing while a label proposal is pending: it recalculates the same proposal with the current Home Assistant data (for example after renaming an entity), keeping your selection. A pending backup restore is still protected and must be applied or cancelled first.
 
+### Fixes
+- Entities of multi-output Z-Wave modules (for example a Fibaro FGS-221) no longer end up in "No area". Home Assistant 2026.11 moves each output to its own *child device*, which HVLS did not read. Child devices are now included, and one without an area inherits the area of its parent module (never the area of a gateway such as the Z-Wave stick).
+
+### Upgrade notes
+- This change only appears once both Home Assistant 2026.11 or later and zwave-js-server 3.11 or later (an up-to-date Z-Wave JS UI) are installed: on a Home Assistant already up to date, it typically shows up right after updating Z-Wave JS UI. With an older HVLS, the affected entities are then exported without a room.
+
 ## [1.4.1] - 2026-11-23
 
 Requires the Python core `ha-voice-label-sync==0.3.9` (unchanged).
