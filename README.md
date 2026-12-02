@@ -17,8 +17,15 @@ For the **manual Home Assistant Google Assistant integration** (without Home Ass
 >
 > HVLS complements the official Home Assistant [Google Assistant integration](https://www.home-assistant.io/integrations/google_assistant/#manual-setup). It does **not** create your Google Cloud project, service account, or Google Home connection. You can select entities, inspect a Preview and manage the YAML **without Google Assistant being connected**; configure Google Assistant separately only when you want to expose the selected entities to Google Home.
 
-**Latest published stable:** [`v1.4.1`](https://github.com/flimo44/ha-voice-label-sync/releases/tag/v1.4.1) (published on 2026-11-23). Download the release ZIP from [GitHub Releases](https://github.com/flimo44/ha-voice-label-sync/releases).  
-**Python core dependency:** `ha-voice-label-sync==0.3.8` (published on PyPI and required by the Home Assistant integration's `manifest.json`).
+**Latest published stable:** [`v1.4.2`](https://github.com/flimo44/ha-voice-label-sync/releases/tag/v1.4.2) (published on 2026-12-02). Download the release ZIP from [GitHub Releases](https://github.com/flimo44/ha-voice-label-sync/releases).  
+**Python core dependency:** `ha-voice-label-sync==0.3.9` (published on PyPI and required by the Home Assistant integration's `manifest.json`).
+
+## 🔌 v1.4.2 — Z-Wave child devices keep their room
+
+- **Rooms:** entities of multi-output Z-Wave modules (for example a Fibaro FGS-221) no longer end up in "No area". Home Assistant 2026.11 moves each output to its own child device; HVLS now reads them, and a child device without an area inherits the area of its parent module (never the area of a gateway such as the Z-Wave stick).
+- **When it shows up:** only with Home Assistant 2026.11 or later **and** zwave-js-server 3.11 or later (an up-to-date Z-Wave JS UI). On a Home Assistant already up to date, the problem typically appears right after updating Z-Wave JS UI.
+- **Refresh:** the refresh button now recalculates a pending label proposal with the current Home Assistant data, keeping your selection.
+- No Python core change: v1.4.2 still requires `ha-voice-label-sync==0.3.9`.
 
 ## 🏷️ v1.4.1 — Google names follow Home Assistant
 
@@ -344,7 +351,7 @@ An entity is also skipped when it:
 
 The Preview panel shows included-entity counts **by domain and room**. Under **Non-enabled domains**, it groups *labeled* entities excluded because their domain is not enabled; the **Excluded entities** diagnostic lists labeled exclusions and their reasons. Entities without the selected label are not included in these exclusion statistics.
 
-> **Note:** The current Home Assistant integration v1.4.1 requires the separately versioned Python core `ha-voice-label-sync==0.3.9`. Check `manifest.json` and `pyproject.toml` when changing core behavior or eligibility.
+> **Note:** The current Home Assistant integration v1.4.2 requires the separately versioned Python core `ha-voice-label-sync==0.3.9`. Check `manifest.json` and `pyproject.toml` when changing core behavior or eligibility.
 
 ## 🏠 Home Assistant integration features
 
@@ -406,6 +413,8 @@ Official Google Assistant integration
 Future backends may share the label-driven workflow. Only Google Assistant YAML generation is currently implemented.
 
 ## 🧪 Tests and releases
+
+For v1.4.2, the required checks passed on the fix pull request (#219); the child-device rooms were checked in the Preview of a test Home Assistant instance with an up-to-date Z-Wave JS UI (rooms assigned, no name changes) before release.
 
 For v1.4.1, the release checks passed Python, JavaScript, HACS validation, Hassfest, package checks and the Home Assistant sandbox; the new names were reviewed in the Preview of a production instance (14 name changes, all expected) before release.
 
